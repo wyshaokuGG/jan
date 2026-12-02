@@ -4,6 +4,7 @@ import { initializeServiceHubStore } from '@/hooks/useServiceHub'
 import { hydrateBackendStores } from '@/lib/hydrateStores'
 import { migrateLocalStorageToBackend } from '@/lib/migrateLocalStorageSettings'
 import { startCoworkSync } from '@/lib/coworkSync'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 interface ServiceHubProviderProps {
   children: React.ReactNode
@@ -23,6 +24,11 @@ export function ServiceHubProvider({ children }: ServiceHubProviderProps) {
         // Settings stores use async backend storage; hydrate before rendering
         // children so no component reads pre-hydration defaults.
         await hydrateBackendStores()
+        try {
+          await useLicenseStore.getState().load()
+        } catch (error) {
+          console.error('Activation status could not be loaded:', error)
+        }
         // Cowork sessions are threads: migrate legacy sessions (bounded wait,
         // the rest finishes in the background), load them and start
         // write-through, before any route renders so a deep link never sees an

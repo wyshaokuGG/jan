@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Tabs } from 'radix-ui'
 import { route } from '@/constants/routes'
+import { ensureGalaxyActivated } from '@/lib/licenseAccess'
 import { Card, CardItem } from '@/containers/Card'
 import SettingsMenu from '@/containers/SettingsMenu'
 import HeaderPage from '@/containers/HeaderPage'
@@ -30,6 +31,7 @@ import type { InstalledExtension } from '@/services/extensions/types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const Route = createFileRoute(route.settings.extensions as any)({
+  beforeLoad: ensureGalaxyActivated,
   component: ExtensionsContent,
 })
 

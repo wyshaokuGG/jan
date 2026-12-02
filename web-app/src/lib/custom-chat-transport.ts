@@ -80,6 +80,7 @@ import { PING_OPEN } from '@/lib/coworkPing'
 import { paramsSettings } from '@/lib/predefinedParams'
 import { CHAT_SLOT_ID } from '@/constants/models'
 import { createStepMetadata } from '@/lib/stepMetadata'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 export type TokenUsageCallback = (
   usage: LanguageModelUsage,
@@ -1108,6 +1109,11 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     abortSignal?: AbortSignal,
     modelSelection: ModelSelection = this.getModelSelection()
   ) {
+    if (!useLicenseStore.getState().activated) {
+      this.tools = {}
+      return
+    }
+
     // Resolve the memory digest before the prompt is built: the builder is
     // sync, so it reads the snapshot this await guarantees. Error-safe and
     // cached inside agentTools, so this is one IPC round-trip per store change.

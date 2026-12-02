@@ -11,6 +11,8 @@ import { IconDownload } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
 import { toast } from 'sonner'
+import { useLicenseStore } from '@/hooks/useLicense'
+import { isLocalProvider } from '@/lib/utils'
 
 export const ModelDownloadAction = ({
   variant,
@@ -20,6 +22,7 @@ export const ModelDownloadAction = ({
   model: CatalogModel
 }) => {
   const serviceHub = useServiceHub()
+  const isLicensed = useLicenseStore((state) => state.activated)
 
   const { t } = useTranslation()
   const huggingfaceToken = useGeneralSetting((state) => state.huggingfaceToken)
@@ -30,6 +33,11 @@ export const ModelDownloadAction = ({
     removeLocalDownloadingModel,
     setResumeParams,
   } = useDownloadStore()
+  const providers = useModelProvider((state) => state.providers)
+  const localModelCount = providers
+    .filter((provider) => isLocalProvider(provider.provider))
+    .reduce((count, provider) => count + provider.models.length, 0)
+  const importBlocked = !isLicensed && localModelCount > 0
   const downloadProcesses = useMemo(
     () =>
       Object.values(downloads).map((download) => ({
@@ -61,6 +69,10 @@ export const ModelDownloadAction = ({
   )
 
   const handleDownloadModel = useCallback(async () => {
+    if (importBlocked) {
+      toast.error(t('common:license.modelLimit'))
+      return
+    }
     addLocalDownloadingModel(variant.model_id)
     const mmprojPath = (
       model.mmproj_models?.find(
@@ -99,6 +111,7 @@ export const ModelDownloadAction = ({
     removeLocalDownloadingModel,
     setResumeParams,
     t,
+    importBlocked,
   ])
 
   const isDownloading =
@@ -110,7 +123,6 @@ export const ModelDownloadAction = ({
     .getState()
     .getProviderByName('llamacpp')
     ?.models.some((m: { id: string }) => m.id === variant.model_id)
-
   if (isDownloading) {
     return (
       <>
@@ -138,12 +150,14 @@ export const ModelDownloadAction = ({
   }
 
   return (
-    <div
-      className="size-6 cursor-pointer flex items-center justify-center rounded transition-all duration-200 ease-in-out"
+    <button
+      type="button"
+      disabled={importBlocked}
+      className="size-6 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer flex items-center justify-center rounded transition-all duration-200 ease-in-out"
       title={t('hub:downloadModel')}
       onClick={handleDownloadModel}
     >
       <IconDownload size={16} className="text-muted-foreground" />
-    </div>
+    </button>
   )
 }

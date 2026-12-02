@@ -5,10 +5,14 @@ import { route } from '@/constants/routes'
 import { useCoworkSessions } from '@/hooks/useCoworkSessions'
 import { CoworkPage } from '@/containers/CoworkPage'
 import { ensureCoworkEnabled } from '@/lib/coworkAccess'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 export const Route = createFileRoute('/cowork/$sessionId')({
   beforeLoad: ({ params }) => {
     ensureCoworkEnabled()
+    if (!useLicenseStore.getState().activated) {
+      throw redirect({ to: route.home, replace: true })
+    }
     const { sessionId } = params as { sessionId: string }
     // Sessions are hydrated before routes render, so an id that is not in the
     // store is unknown, not "not loaded yet".

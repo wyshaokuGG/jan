@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { route } from '@/constants/routes'
 import HeaderPage from '@/containers/HeaderPage'
 import SettingsMenu from '@/containers/SettingsMenu'
@@ -38,6 +38,7 @@ import { normalizeAppError } from '@/utils/appError'
 import { McpServerAuth } from '@/containers/McpServerAuth'
 import { useMcpAuth } from '@/hooks/useMcpAuth'
 import { needsAuthDetail, isNeedsAuthError } from '@/utils/mcpAuthError'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 
 // Function to mask sensitive URL parameters
@@ -93,6 +94,11 @@ const maskSensitiveUrl = (url: string) => {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const Route = createFileRoute(route.settings.mcp_servers as any)({
+  beforeLoad: () => {
+    if (!useLicenseStore.getState().activated) {
+      throw redirect({ to: route.home, replace: true })
+    }
+  },
   component: MCPServersDesktop,
 })
 

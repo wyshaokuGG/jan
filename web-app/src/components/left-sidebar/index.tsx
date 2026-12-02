@@ -18,8 +18,13 @@ import {
 } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
 import { useTitlebarLayout } from '@/stores/titlebar-layout-store'
+import { useState } from 'react'
+import { GalaxyLicenseDialog } from '@/containers/dialogs/GalaxyLicenseDialog'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 export function LeftSidebar() {
+  const [licenseDialogOpen, setLicenseDialogOpen] = useState(false)
+  const isLicensed = useLicenseStore((state) => state.activated)
   const { open: isLeftPanelOpen } = useLeftPanel()
   // Right-align the header and hide "Jan" when native controls own the top-left
   // (macOS, or a Linux DE placing buttons left).
@@ -41,7 +46,19 @@ export function LeftSidebar() {
       <Sidebar variant="floating" collapsible="offcanvas">
         <SidebarHeader className="flex px-1">
           <div className={cn("flex items-center w-full justify-between", reserveLeft && "justify-end")}>
-            {!reserveLeft && <span className="ml-2 font-medium font-studio">Jan</span>}
+            {!reserveLeft && (
+              <button
+                type="button"
+                className="ml-2 flex items-baseline gap-1 font-medium font-studio"
+                aria-label="Jan Galaxy license"
+                onClick={() => setLicenseDialogOpen(true)}
+              >
+                <span>Jan</span>
+                <span className="text-[10px] font-normal text-muted-foreground">
+                  galaxy
+                </span>
+              </button>
+            )}
             <div className="flex items-center">
               {/* On mobile the page header already hosts the download indicator. */}
               {isLeftPanelOpen && !isMobile && <DownloadManagement />}
@@ -49,8 +66,10 @@ export function LeftSidebar() {
             </div>
           </div>
           <NavMain
-            afterSearch={<NavCoworkTools section="artifacts" />}
-            beforeSettings={<NavCoworkTools />}
+            afterSearch={
+              isLicensed ? <NavCoworkTools section="artifacts" /> : undefined
+            }
+            beforeSettings={isLicensed ? <NavCoworkTools /> : undefined}
           />
         </SidebarHeader>
         <SidebarContent className="mask-b-from-95% mask-t-from-98%">
@@ -60,6 +79,10 @@ export function LeftSidebar() {
         <StatusItems />
         {!isMobile && <SidebarRail />}
       </Sidebar>
+      <GalaxyLicenseDialog
+        open={licenseDialogOpen}
+        onOpenChange={setLicenseDialogOpen}
+      />
     </div>
   )
 }

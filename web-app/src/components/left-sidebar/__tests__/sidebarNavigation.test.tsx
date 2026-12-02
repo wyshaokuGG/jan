@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import type { ComponentProps, ReactNode } from 'react'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 
 const router = vi.hoisted(() => ({ navigate: vi.fn() }))
@@ -63,6 +63,11 @@ vi.mock('@/components/animated-icon/animated-lucide', () => ({
 import { LeftSidebar } from '..'
 import { useCoworkSessions } from '@/hooks/useCoworkSessions'
 import { route } from '@/constants/routes'
+import { useLicenseStore } from '@/hooks/useLicense'
+
+beforeEach(() => {
+  useLicenseStore.setState({ activated: true, loading: false })
+})
 
 it('renders one sidebar: navigation, projects and a single history, with no tab switcher', () => {
   render(<LeftSidebar />)
@@ -108,6 +113,15 @@ it('only shows Cowork on supported desktop builds where the feature is enabled',
   expect(screen.queryByRole('button', { name: 'common:cowork' })).not.toBeInTheDocument()
 
   channel.cowork = true
+})
+
+it('hides project creation and agent features before activation', () => {
+  useLicenseStore.setState({ activated: false })
+  render(<LeftSidebar />)
+
+  expect(screen.queryByText('common:projects.new')).not.toBeInTheDocument()
+  expect(screen.queryByText('common:newAgentChat')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'common:cowork' })).not.toBeInTheDocument()
 })
 
 it('offers Artifacts and Skills on every build', () => {

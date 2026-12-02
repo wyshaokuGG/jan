@@ -5,6 +5,7 @@
 import { ulid } from 'ulidx'
 import type { ProjectsService, ThreadFolder } from './types'
 import { localStorageKey } from '@/constants/localStorage'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 export class DefaultProjectsService implements ProjectsService {
   private storageKey = localStorageKey.threadManagement
@@ -38,6 +39,10 @@ export class DefaultProjectsService implements ProjectsService {
   }
 
   async addProject(name: string, assistantId?: string): Promise<ThreadFolder> {
+    if (!useLicenseStore.getState().activated) {
+      throw new Error('Galaxy activation is required to create a project.')
+    }
+
     const newProject: ThreadFolder = {
       id: ulid(),
       name,

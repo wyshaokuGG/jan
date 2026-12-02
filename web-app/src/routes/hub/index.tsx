@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { route } from '@/constants/routes'
+import { useLicenseStore } from '@/hooks/useLicense'
 import { useModelSources } from '@/hooks/useModelSources'
 import { cn, formatBytes, sanitizeModelId } from '@/lib/utils'
 import { sumMlxModelBytes } from '@/lib/modelCompatibility'
@@ -98,6 +99,11 @@ function getQuantTier(modelId: string): QuantTier | null {
 }
 
 export const Route = createFileRoute(route.hub.index as any)({
+  beforeLoad: () => {
+    if (!useLicenseStore.getState().activated) {
+      throw redirect({ to: route.home, replace: true })
+    }
+  },
   component: HubContent,
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
     repo: search.repo as SearchParams['repo'],

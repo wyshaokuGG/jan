@@ -1,4 +1,4 @@
-import { createFileRoute, useParams } from '@tanstack/react-router'
+import { createFileRoute, redirect, useParams } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 
 import { useThreadManagement } from '@/hooks/useThreadManagement'
@@ -29,8 +29,14 @@ import { SidebarMenu } from '@/components/ui/sidebar'
 import { CoworkComposerMenu } from '@/containers/CoworkComposerMenu'
 import { DraftWorkspacePill } from '@/containers/DraftWorkspacePill'
 import { useFolderDraft } from '@/hooks/useFolderDraft'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 export const Route = createFileRoute('/project/$projectId')({
+  beforeLoad: () => {
+    if (!useLicenseStore.getState().activated) {
+      throw redirect({ to: '/', replace: true })
+    }
+  },
   component: ProjectPageContent,
 })
 

@@ -1,4 +1,19 @@
 {
+  "license": {
+    "title": "Galaxy activation",
+    "description": "Copy this device ID to request an activation code, then enter the code here.",
+    "deviceId": "Device ID",
+    "loading": "Loading device ID...",
+    "copy": "Copy ID",
+    "copyFailed": "Could not copy the device ID.",
+    "activationCode": "Activation code",
+    "activate": "Activate",
+    "activating": "Activating...",
+    "activated": "This installation is activated. All features are available.",
+    "activationFailed": "Activation failed: {{error}}",
+    "modelLimit": "Activate Galaxy to add more local models.",
+    "required": "Activate Galaxy to use this feature."
+  },
   "htmlArtifact": {
     "code": "Code",
     "preview": "Preview",

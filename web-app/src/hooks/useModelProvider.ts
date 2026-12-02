@@ -7,6 +7,7 @@ import { modelSettings } from '@/lib/predefined'
 import { predefinedProviders } from '@/constants/providers'
 import { isLocalProvider } from '@/lib/utils'
 import { API_KEY_FALLBACKS_SETTING_KEY } from '@/lib/provider-api-keys'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 const API_KEY_SETTING_KEY = 'api-key'
 
@@ -236,6 +237,33 @@ export const useModelProvider = create<ModelProviderState>()(
         }),
       updateProvider: (providerName, data) => {
         set((state) => {
+          if (
+            !useLicenseStore.getState().activated &&
+            isLocalProvider(providerName) &&
+            Array.isArray(data.models)
+          ) {
+            const existingIds = new Set(
+              state.providers
+                .filter((provider) => isLocalProvider(provider.provider))
+                .flatMap((provider) => provider.models.map((model) => model.id))
+            )
+            const addedModels = data.models.filter(
+              (model) => !existingIds.has(model.id)
+            )
+            if (existingIds.size > 0 && addedModels.length > 0) {
+              console.warn(
+                'Model import blocked: unactivated installations can use only one local model.'
+              )
+              return state
+            }
+            if (addedModels.length > 1) {
+              console.warn(
+                'Model import blocked: unactivated installations can import only one local model.'
+              )
+              return state
+            }
+          }
+
           const providers = state.providers.map((provider) => {
             if (provider.provider === providerName) {
               return {
@@ -270,8 +298,9 @@ export const useModelProvider = create<ModelProviderState>()(
         return provider
       },
       selectModelProvider: (providerName: string, modelName: string) => {
+        const state = get()
         // Find the model object
-        const provider = get().providers.find(
+        const provider = state.providers.find(
           (provider) => provider.provider === providerName
         )
 
@@ -279,6 +308,20 @@ export const useModelProvider = create<ModelProviderState>()(
 
         if (provider && provider.models) {
           modelObject = provider.models.find((model) => model.id === modelName)
+        }
+
+        if (!useLicenseStore.getState().activated && isLocalProvider(providerName)) {
+          const currentLocalModel =
+            state.selectedModel &&
+            isLocalProvider(state.selectedProvider)
+              ? state.selectedModel
+              : state.providers
+                  .filter((item) => isLocalProvider(item.provider))
+                  .flatMap((item) => item.models)
+                  .find((model) => !model.embedding)
+          if (currentLocalModel && currentLocalModel.id !== modelName) {
+            return undefined
+          }
         }
 
         // Update state with provider name and model object

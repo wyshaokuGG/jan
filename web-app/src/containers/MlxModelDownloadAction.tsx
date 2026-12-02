@@ -12,15 +12,19 @@ import { DownloadEvent, EngineManager, events } from '@janhq/core'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useNavigate } from '@tanstack/react-router'
+import { useLicenseStore } from '@/hooks/useLicense'
+import { isLocalProvider } from '@/lib/utils'
 
 export const MlxModelDownloadAction = memo(({ model }: { model: CatalogModel }) => {
   const serviceHub = useServiceHub()
+  const isLicensed = useLicenseStore((state) => state.activated)
   const { t } = useTranslation()
   const huggingfaceToken = useGeneralSetting((state) => state.huggingfaceToken)
 
   const navigate = useNavigate()
 
   const [isDownloaded, setDownloaded] = useState(false)
+  const providers = useModelProvider((state) => state.providers)
 
   const {
     downloads,
@@ -49,6 +53,10 @@ export const MlxModelDownloadAction = memo(({ model }: { model: CatalogModel }) 
   const isDownloading =
     localDownloadingModels.has(modelId) ||
     downloadProcesses.some((e) => e.id === modelId)
+  const localModelCount = providers
+    .filter((provider) => isLocalProvider(provider.provider))
+    .reduce((count, provider) => count + provider.models.length, 0)
+  const importBlocked = !isLicensed && localModelCount > 0
 
   const downloadProgress =
     downloadProcesses.find((e) => e.id === modelId)?.progress || 0
@@ -108,6 +116,10 @@ export const MlxModelDownloadAction = memo(({ model }: { model: CatalogModel }) 
   }, [navigate, downloadedModelId])
 
   const handleDownloadMlxModel = useCallback(async () => {
+    if (importBlocked) {
+      toast.error(t('common:license.modelLimit'))
+      return
+    }
     addLocalDownloadingModel(modelId)
 
     const modelPath = `${model.developer}/${modelName}`
@@ -168,7 +180,7 @@ export const MlxModelDownloadAction = memo(({ model }: { model: CatalogModel }) 
         description: error instanceof Error ? error.message : 'Unknown error',
       })
     }
-  }, [serviceHub, model, huggingfaceToken, addLocalDownloadingModel, removeLocalDownloadingModel, modelId, modelName])
+  }, [serviceHub, model, huggingfaceToken, addLocalDownloadingModel, removeLocalDownloadingModel, modelId, modelName, importBlocked, t])
 
   return (
     <div className="flex items-center">
@@ -195,6 +207,8 @@ export const MlxModelDownloadAction = memo(({ model }: { model: CatalogModel }) 
           variant="outline"
           size="sm"
           onClick={handleDownloadMlxModel}
+          disabled={importBlocked}
+          title={importBlocked ? t('common:license.modelLimit') : undefined}
           className={cn(isDownloading && 'hidden')}
         >
           {t('hub:download')}

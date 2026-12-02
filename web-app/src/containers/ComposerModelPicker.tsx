@@ -8,13 +8,14 @@ import { Brain, Check, ChevronRight, Search, Settings2, SlidersHorizontal } from
 import { useModelProvider } from '@/hooks/useModelProvider'
 import { useThreads } from '@/hooks/useThreads'
 import { useServiceHub } from '@/hooks/useServiceHub'
-import { getModelDisplayName, getProviderTitle, cn } from '@/lib/utils'
+import { getModelDisplayName, getProviderTitle, cn, isLocalProvider } from '@/lib/utils'
 import { providerHasRemoteApiKeys } from '@/lib/provider-api-keys'
 import { predefinedProviders } from '@/constants/providers'
 import { localStorageKey } from '@/constants/localStorage'
 import { route } from '@/constants/routes'
 import { useTranslation } from '@/i18n/react-i18next-compat'
 import { getLastUsedModel } from '@/utils/getModelToStart'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 interface ComposerModelPickerProps {
   model?: ThreadModel
@@ -136,6 +137,7 @@ export default function ComposerModelPicker({
   model, useLastUsedModel = false, onModelChange, className, disabled,
 }: ComposerModelPickerProps) {
   const { t } = useTranslation()
+  const isLicensed = useLicenseStore((state) => state.activated)
   const {
     providers, selectedProvider, selectedModel, selectModelProvider,
     getProviderByName, updateProvider,
@@ -207,11 +209,20 @@ export default function ComposerModelPicker({
     })().catch((error) => console.debug('Failed to check model vision support:', error))
   }, [selectedProvider, selectedModel, serviceHub, updateProvider, getProviderByName])
 
+  const pinnedLocalModelId =
+    selectedModel && isLocalProvider(selectedProvider)
+      ? selectedModel.id
+      : providers
+          .filter((item) => isLocalProvider(item.provider))
+          .flatMap((item) => item.models)
+          .find((item) => !item.embedding)?.id
   const available = providers.filter((p) => p.active).map((p) => ({
     ...p,
     models: p.models.filter((m) => !m.embedding && (
       p.provider === 'llamacpp' || p.provider === 'mlx' || providerHasRemoteApiKeys(p) ||
       !predefinedProviders.some((known) => known.provider.includes(p.provider))
+    ) && (
+      isLicensed || !isLocalProvider(p.provider) || m.id === pinnedLocalModelId
     )),
   })).sort((a, b) => {
     const local = (p: string) => p === 'llamacpp' || p === 'mlx'

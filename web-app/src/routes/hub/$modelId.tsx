@@ -4,7 +4,9 @@ import {
   useParams,
   useNavigate,
   useSearch,
+  redirect,
 } from '@tanstack/react-router'
+import { useLicenseStore } from '@/hooks/useLicense'
 import {
   IconArrowLeft,
   IconDownload,
@@ -34,6 +36,11 @@ type SearchParams = {
 }
 
 export const Route = createFileRoute('/hub/$modelId')({
+  beforeLoad: () => {
+    if (!useLicenseStore.getState().activated) {
+      throw redirect({ to: route.home, replace: true })
+    }
+  },
   component: HubModelDetailContent,
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
     repo: search.repo as SearchParams['repo'],

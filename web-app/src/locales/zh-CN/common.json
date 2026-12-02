@@ -1,4 +1,19 @@
 {
+  "license": {
+    "title": "Galaxy 激活",
+    "description": "复制此设备 ID 申请激活码，然后在此输入激活码。",
+    "deviceId": "设备 ID",
+    "loading": "正在读取设备 ID…",
+    "copy": "复制 ID",
+    "copyFailed": "无法复制设备 ID。",
+    "activationCode": "激活码",
+    "activate": "激活",
+    "activating": "正在激活…",
+    "activated": "此安装已激活，所有功能均可使用。",
+    "activationFailed": "激活失败：{{error}}",
+    "modelLimit": "激活 Galaxy 后可添加更多本地模型。",
+    "required": "激活 Galaxy 后即可使用此功能。"
+  },
   "htmlArtifact": {
     "code": "代码",
     "preview": "预览",

@@ -5,8 +5,10 @@ import { useAppState } from './useAppState'
 import { mcpOrchestrator } from '@/lib/mcp-orchestrator/mcp-orchestrator'
 import { useContributions } from '@/lib/extensions/contributions'
 import { listExtensionTools } from '@/lib/extensions/tools'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 export const useTools = () => {
+  const isLicensed = useLicenseStore((state) => state.activated)
   const updateTools = useAppState((state) => state.updateTools)
   const updateRagToolNames = useAppState((state) => state.updateRagToolNames)
   const updateMcpToolNames = useAppState((state) => state.updateMcpToolNames)
@@ -17,6 +19,13 @@ export const useTools = () => {
   useEffect(() => {
     async function setTools() {
       try {
+        if (!isLicensed) {
+          updateTools([])
+          updateMcpToolNames([])
+          updateRagToolNames([])
+          updateExtensionTools([])
+          return
+        }
         // A server connect/disconnect/tools-refresh fired this (mcp-update);
         // the orchestrator's per-request tool cache would otherwise only
         // notice via its own TTL, serving stale/reordered tools in the
@@ -58,7 +67,7 @@ export const useTools = () => {
     })
     return unsubscribe
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [isLicensed])
 
   // Contributed tools come and go as extensions bind and release handlers.
   // Only the tool list is compared, so a status item update does not make

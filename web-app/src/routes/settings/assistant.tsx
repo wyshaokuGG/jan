@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { route } from '@/constants/routes'
+import { ensureGalaxyActivated } from '@/lib/licenseAccess'
 import { useState } from 'react'
 
 import { useAssistant } from '@/hooks/useAssistant'
@@ -25,6 +26,7 @@ import { DropdownMenuSeparator } from '@radix-ui/react-dropdown-menu'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const Route = createFileRoute(route.settings.assistant as any)({
+  beforeLoad: ensureGalaxyActivated,
   component: AssistantContent,
 })
 

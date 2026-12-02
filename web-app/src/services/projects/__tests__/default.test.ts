@@ -5,11 +5,13 @@ vi.mock('ulidx', () => ({
 }))
 
 import { DefaultProjectsService } from '../default'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 const STORAGE_KEY = 'thread-management'
 
 beforeEach(() => {
   localStorage.clear()
+  useLicenseStore.setState({ activated: true })
 })
 
 function seedStorage(folders: any[]) {
@@ -17,6 +19,16 @@ function seedStorage(folders: any[]) {
 }
 
 describe('DefaultProjectsService', () => {
+  it('refuses project creation before activation', async () => {
+    useLicenseStore.setState({ activated: false })
+    const svc = new DefaultProjectsService()
+
+    await expect(svc.addProject('Locked')).rejects.toThrow(
+      'Galaxy activation is required'
+    )
+    expect(await svc.getProjects()).toEqual([])
+  })
+
   it('getProjects returns empty array when nothing stored', async () => {
     const svc = new DefaultProjectsService()
     expect(await svc.getProjects()).toEqual([])

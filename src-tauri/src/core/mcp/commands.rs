@@ -12,6 +12,7 @@ use super::{
 };
 use crate::core::{
     app::commands::get_jan_data_folder_path,
+    app::license::require_activation,
     mcp::models::{McpSettings, ServerSummary},
     mcp::oauth,
     state::AppState,
@@ -182,6 +183,7 @@ pub async fn activate_mcp_server<R: Runtime>(
     name: String,
     config: Value,
 ) -> Result<(), String> {
+    require_activation(&app)?;
     let servers: SharedMcpServers = state.mcp_servers.clone();
 
     // Use the modified start_mcp_server that returns first attempt result
@@ -277,6 +279,7 @@ pub async fn restart_mcp_servers<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
+    require_activation(&app)?;
     use super::helpers::{stop_mcp_servers_with_context, ShutdownContext};
 
     let servers = state.mcp_servers.clone();
@@ -422,6 +425,7 @@ pub async fn get_server_summaries(
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn call_tool(
+    app: AppHandle,
     state: State<'_, AppState>,
     tool_name: String,
     server_name: Option<String>,
@@ -432,6 +436,7 @@ pub async fn call_tool(
     cancellation_token: Option<String>,
     max_output_chars: Option<u64>,
 ) -> Result<CallToolResult, String> {
+    require_activation(&app)?;
     let (timeout_duration, tool_output_cap) = {
         let settings = state.mcp_settings.lock().await;
         (
@@ -974,6 +979,7 @@ pub async fn save_mcp_configs<R: Runtime>(
     app: AppHandle<R>,
     configs: String,
 ) -> Result<(), String> {
+    require_activation(&app)?;
     let mut path = get_jan_data_folder_path(app.clone());
     path.push("mcp_config.json");
     log::info!("save mcp configs, path: {path:?}");

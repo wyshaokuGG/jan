@@ -35,10 +35,14 @@ import {
 import cloneDeep from 'lodash/cloneDeep'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { useLicenseStore } from '@/hooks/useLicense'
+import { GalaxyLicenseDialog } from '@/containers/dialogs/GalaxyLicenseDialog'
 
 const SettingsMenu = () => {
   const { t } = useTranslation()
   const [expandedProviders, setExpandedProviders] = useState(true)
+  const [licenseDialogOpen, setLicenseDialogOpen] = useState(false)
+  const isLicensed = useLicenseStore((state) => state.activated)
 
   const matches = useMatches()
   const navigate = useNavigate()
@@ -244,13 +248,36 @@ const SettingsMenu = () => {
       ),
     },
   ]
+  const visibleCoreSettings = isLicensed
+    ? coreSettings
+    : coreSettings.filter(
+        (menu) =>
+          ![
+            'common:assistants',
+            'common:local_api_server',
+            'common:web_search',
+            'common:agentSettings',
+            'common:extensions',
+          ].includes(menu.title)
+      )
+  const visibleIntegrationSettings = isLicensed ? integrationSettings : []
 
   return (
     <>
       <div className="h-full w-58 shrink-0 px-1.5 flex overflow-auto">
         <div className="flex flex-col gap-1 w-full font-medium">
+          {!isLicensed && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="justify-start"
+              onClick={() => setLicenseDialogOpen(true)}
+            >
+              {t('common:license.title')}
+            </Button>
+          )}
           {/* Core settings */}
-          {coreSettings.map((menu) => (
+          {visibleCoreSettings.map((menu) => (
             <div key={menu.title}>
               <Link
                 to={menu.route}
@@ -265,26 +292,28 @@ const SettingsMenu = () => {
           ))}
 
           {/* Integrations section */}
-          <div className="mt-4">
-            <span className="px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t('common:integrations')}
-              <span className="text-[11px] capitalize ml-2 font-medium px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-600 dark:text-blue-400">
-                {t('common:experimental')}
+          {isLicensed && (
+            <div className="mt-4">
+              <span className="px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('common:integrations')}
+                <span className="text-[11px] capitalize ml-2 font-medium px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-600 dark:text-blue-400">
+                  {t('common:experimental')}
+                </span>
               </span>
-            </span>
-            <div className="mt-1 flex flex-col gap-1">
-              {integrationSettings.map((menu) => (
-                <Link
-                  key={menu.title}
-                  to={menu.route}
-                  className="flex items-center gap-2 px-2 py-1 cursor-pointer hover:dark:bg-secondary/60 hover:bg-secondary rounded-sm [&.active]:dark:bg-secondary/80 [&.active]:bg-secondary"
-                >
-                  <menu.icon size={18} className="shrink-0 text-muted-foreground" />
-                  <span>{t(menu.title)}</span>
-                </Link>
-              ))}
+              <div className="mt-1 flex flex-col gap-1">
+                {visibleIntegrationSettings.map((menu) => (
+                  <Link
+                    key={menu.title}
+                    to={menu.route}
+                    className="flex items-center gap-2 px-2 py-1 cursor-pointer hover:dark:bg-secondary/60 hover:bg-secondary rounded-sm [&.active]:dark:bg-secondary/80 [&.active]:bg-secondary"
+                  >
+                    <menu.icon size={18} className="shrink-0 text-muted-foreground" />
+                    <span>{t(menu.title)}</span>
+                  </Link>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Model Providers section */}
           <div className="mt-4">
@@ -376,6 +405,10 @@ const SettingsMenu = () => {
           </div>
         </div>
       </div>
+      <GalaxyLicenseDialog
+        open={licenseDialogOpen}
+        onOpenChange={setLicenseDialogOpen}
+      />
     </>
   )
 }

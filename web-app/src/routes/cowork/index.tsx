@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { route } from '@/constants/routes'
 import { useCoworkSessions } from '@/hooks/useCoworkSessions'
 import { ensureCoworkEnabled } from '@/lib/coworkAccess'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 /**
  * `/cowork` has no conversation of its own any more: it forwards to the
@@ -13,6 +14,9 @@ import { ensureCoworkEnabled } from '@/lib/coworkAccess'
 export const Route = createFileRoute('/cowork/')({
   beforeLoad: () => {
     ensureCoworkEnabled()
+    if (!useLicenseStore.getState().activated) {
+      throw redirect({ to: route.home, replace: true })
+    }
     const { currentId, sessions } = useCoworkSessions.getState()
     if (currentId && sessions.some((s) => s.id === currentId)) {
       throw redirect({

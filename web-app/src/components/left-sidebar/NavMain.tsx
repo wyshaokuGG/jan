@@ -45,6 +45,7 @@ import { PlatformShortcuts, ShortcutAction } from '@/lib/shortcuts'
 import { useSidebar } from '@/components/ui/sidebar'
 import { isCoworkEnabled } from '@/lib/version'
 import { supportsCowork } from '@/lib/coworkSync'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 type AnimatedIconHandle =
   | SearchIconHandle
@@ -191,6 +192,7 @@ export function NavMain({
   beforeSettings?: React.ReactNode
 }) {
   const { t } = useTranslation()
+  const isActivated = useLicenseStore((state) => state.activated)
   const navigate = useNavigate()
   const { closeMobileForNavigation } = useSidebar()
   const { addFolder } = useThreadManagement()
@@ -222,9 +224,11 @@ export function NavMain({
     }
   ).filter(
     (item) =>
-      item.title !== 'common:newAgentChat' &&
+      (isActivated || item.title !== 'common:newAgentChat') &&
+      (isActivated || item.title !== 'common:projects.new') &&
+      (isActivated || item.title !== 'common:hub') &&
       (item.title !== 'common:cowork' ||
-        (supportsCowork() && isCoworkEnabled()))
+        (isActivated && supportsCowork() && isCoworkEnabled()))
   )
 
   const handleCreateProject = async (name: string, assistantId?: string) => {

@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { route } from '@/constants/routes'
 import HeaderPage from '@/containers/HeaderPage'
 import SettingsMenu from '@/containers/SettingsMenu'
@@ -22,9 +22,15 @@ import {
   getProviderMeta,
   providerFavicon,
 } from '@/hooks/useWebSearchConfig'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const Route = createFileRoute(route.settings.web_search as any)({
+  beforeLoad: () => {
+    if (!useLicenseStore.getState().activated) {
+      throw redirect({ to: route.home, replace: true })
+    }
+  },
   component: WebSearchContent,
 })
 

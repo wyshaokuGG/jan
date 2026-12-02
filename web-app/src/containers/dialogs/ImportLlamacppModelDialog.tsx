@@ -22,6 +22,9 @@ import {
   IconBolt,
 } from '@tabler/icons-react'
 import { readGgufMetadata } from '@janhq/tauri-plugin-llamacpp-api'
+import { useLicenseStore } from '@/hooks/useLicense'
+import { useModelProvider } from '@/hooks/useModelProvider'
+import { isLocalProvider } from '@/lib/utils'
 
 type DetectedModalities = { vision: boolean; audio: boolean }
 
@@ -151,6 +154,7 @@ export const ImportLlamacppModelDialog = ({
   onSuccess,
 }: ImportLlamacppModelDialogProps) => {
   const serviceHub = useServiceHub()
+  const isLicensed = useLicenseStore((state) => state.activated)
   const [open, setOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [isMultimodal, setIsMultimodal] = useState(false)
@@ -381,6 +385,15 @@ export const ImportLlamacppModelDialog = ({
   }
 
   const handleImport = async () => {
+    const localModelCount = useModelProvider
+      .getState()
+      .providers.filter((item) => isLocalProvider(item.provider))
+      .reduce((count, item) => count + item.models.length, 0)
+    if (!isLicensed && localModelCount > 0) {
+      toast.error('Only one local model is available before activation.')
+      return
+    }
+
     if (!modelFile) {
       toast.error('Please select a model file')
       return

@@ -336,6 +336,18 @@ async fn wait_for_app_ready<R: Runtime>(app: &AppHandle<R>, timeout: Duration) {
 }
 
 pub fn setup_mcp<R: Runtime>(app: &App<R>) {
+    match crate::core::app::license::is_activated(app.handle()) {
+        Ok(true) => {}
+        Ok(false) => {
+            log::info!("Galaxy activation required; skipping MCP startup");
+            return;
+        }
+        Err(error) => {
+            log::error!("Failed to check Galaxy activation before MCP startup: {error}");
+            return;
+        }
+    }
+
     let state = app.state::<AppState>();
     let servers = state.mcp_servers.clone();
     let app_handle = app.handle().clone();

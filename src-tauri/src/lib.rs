@@ -62,6 +62,8 @@ macro_rules! invoke_commands_with_extras {
         core::app::commands::default_data_folder_path,
         core::app::commands::change_app_data_folder,
         core::app::commands::app_token,
+        core::app::license::get_license_status,
+        core::app::license::activate_license,
         // Backend-owned settings store (webview zustand persistence)
         core::app::settings_store::settings_get,
         core::app::settings_store::settings_set,

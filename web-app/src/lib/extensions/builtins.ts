@@ -98,7 +98,14 @@ if (IS_MACOS) {
 }
 
 export function getHostBuiltins(
-  opts: { mobile?: boolean } = {}
+  opts: { mobile?: boolean; activated?: boolean } = {}
 ): BuiltinExtension[] {
-  return HOST_BUILTINS.filter((b) => (opts.mobile ? b.mobile : true))
+  return HOST_BUILTINS.filter(
+    (builtin) =>
+      (opts.mobile ? builtin.mobile : true) &&
+      (opts.activated ||
+        !['@janhq/vector-db-extension', '@janhq/rag-extension'].includes(
+          builtin.manifest.name
+        ))
+  )
 }

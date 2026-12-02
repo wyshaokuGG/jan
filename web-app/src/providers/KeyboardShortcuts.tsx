@@ -9,6 +9,7 @@ import { useAgentMode } from '@/hooks/useAgentMode'
 import { useAssistantSwitcher } from '@/hooks/useAssistantSwitcher'
 import { useMessageZoom } from '@/hooks/useMessageZoom'
 import { TEMPORARY_CHAT_ID } from '@/constants/chat'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 export function KeyboardShortcutsProvider() {
   // The overlay on narrow windows and the docked sidebar toggle differently.
@@ -16,6 +17,7 @@ export function KeyboardShortcutsProvider() {
   const { setOpen: setSearchOpen } = useSearchDialog()
   const { setOpen: setProjectDialogOpen } = useProjectDialog()
   const router = useRouter()
+  const isLicensed = useLicenseStore((state) => state.activated)
 
   // Get shortcut specs from centralized configuration
   const sidebarShortcut = PlatformShortcuts[ShortcutAction.TOGGLE_SIDEBAR]
@@ -56,7 +58,7 @@ export function KeyboardShortcutsProvider() {
   useKeyboardShortcut({
     ...newProjectShortcut,
     callback: () => {
-      setProjectDialogOpen(true)
+      if (isLicensed) setProjectDialogOpen(true)
     },
   })
 

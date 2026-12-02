@@ -28,6 +28,7 @@ import AddProjectDialog from '@/containers/dialogs/AddProjectDialog'
 import { useThreadManagement } from '@/hooks/useThreadManagement'
 import { useHomeScope } from '@/hooks/useHomeScope'
 import { useFolderDraft } from '@/hooks/useFolderDraft'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 export const Route = createFileRoute(route.home as any)({
   component: Index,
@@ -42,6 +43,7 @@ export const Route = createFileRoute(route.home as any)({
 
 function Index() {
   const { t } = useTranslation()
+  const isLicensed = useLicenseStore((state) => state.activated)
   const { providers } = useModelProvider()
   const search = useSearch({ from: route.home as any })
   const threadModel = search.threadModel
@@ -112,7 +114,9 @@ function Index() {
                   projectId={project?.id}
                   onAttachFolder={workspace.available ? workspace.attach : undefined}
                   onSelectProject={setProject}
-                  onAddProject={() => setProjectDialogOpen(true)}
+                  onAddProject={
+                    isLicensed ? () => setProjectDialogOpen(true) : undefined
+                  }
                 />
               }
               draftFolder={workspace.folder}

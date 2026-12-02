@@ -109,6 +109,7 @@ import {
 } from '@/lib/path-references'
 import { FilePickerPopover } from '@/components/FilePickerPopover'
 import { ContributedMenuItems } from '@/containers/extensions/ContributedMenuItems'
+import { useLicenseStore } from '@/hooks/useLicense'
 
 type ChatInputProps = {
   className?: string
@@ -260,10 +261,11 @@ const ChatInput = memo(function ChatInput({
   const isAgentMode = useAgentMode((state) =>
     state.agentThreads[agentModeKey] === true
   )
+  const isLicensed = useLicenseStore((state) => state.activated)
   // When projectId is present, treat as normal chat (disable agent mode UI)
-  const effectiveAgentMode = isAgentMode && !projectId
+  const effectiveAgentMode = isLicensed && isAgentMode && !projectId
   // Gate for the controls that shape which tools the model is offered.
-  const showToolControls = ownsToolSet && !effectiveAgentMode
+  const showToolControls = isLicensed && ownsToolSet && !effectiveAgentMode
   const webSearchEnabled = useWebSearchConfig((s) => s.webSearchEnabled)
   const setWebSearchEnabled = useWebSearchConfig((s) => s.setWebSearchEnabled)
   const shellEnabled = useChatShell((s) => s.shellEnabled)
@@ -2394,7 +2396,7 @@ const ChatInput = memo(function ChatInput({
                             event.preventDefault()
                         }}
                       >
-                        {!effectiveAgentMode && (
+                        {isLicensed && !effectiveAgentMode && (
                           <>
                             {hasMmproj && (
                               <DropdownMenuItem
@@ -2497,7 +2499,7 @@ const ChatInput = memo(function ChatInput({
                                 : t('common:browse')}
                             </DropdownMenuCheckboxItem>
                           )}
-                        {!effectiveAgentMode && selectedModel?.capabilities?.includes('tools') && (
+                        {isLicensed && !effectiveAgentMode && selectedModel?.capabilities?.includes('tools') && (
                           <DropdownMenuCheckboxItem indicatorAlign="right" checked={webSearchEnabled} onSelect={(event) => event.preventDefault()} disabled={isStreaming} onCheckedChange={(checked) => setWebSearchEnabled(checked === true)}>
                             <IconWorldSearch size={18} />
                             {t('common:web_search')}
@@ -2729,7 +2731,8 @@ const ChatInput = memo(function ChatInput({
                         </Tooltip>
                         )}
 
-                      {!effectiveAgentMode &&
+                      {isLicensed &&
+                        !effectiveAgentMode &&
                         selectedModel?.capabilities?.includes('tools') &&
                         webSearchEnabled && (
                           <Tooltip>
