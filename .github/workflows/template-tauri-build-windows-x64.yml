@@ -377,6 +377,20 @@ jobs:
           path: src-tauri/target/engine-build.log
           if-no-files-found: ignore
 
+      - name: Rename nightly installer filenames
+        if: inputs.channel == 'nightly'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ inputs.new_version }}"
+          nsis="src-tauri/target/release/bundle/nsis"
+          msi="src-tauri/target/release/bundle/msi"
+          mv "$nsis/Jan-nightly_${version}_x64-setup.exe" "$nsis/Jan-galaxy_${version}_x64-setup.exe"
+          if [ -f "$nsis/Jan-nightly_${version}_x64-setup.exe.sig" ]; then
+            mv "$nsis/Jan-nightly_${version}_x64-setup.exe.sig" "$nsis/Jan-galaxy_${version}_x64-setup.exe.sig"
+          fi
+          mv "$msi/Jan-nightly_${version}_x64_en-US.msi" "$msi/Jan-galaxy_${version}_x64_en-US.msi"
+
       - name: Upload NSIS Installer Artifact
         uses: actions/upload-artifact@v4.6.2
         with:
@@ -403,10 +417,14 @@ jobs:
         run: |
           cd ./src-tauri/target/release/bundle/nsis
           if [ "${{ inputs.channel }}" != "stable" ]; then
-            FILE_NAME=Jan-${{ inputs.channel }}_${{ inputs.new_version }}_x64-setup.exe
-            WIN_SIG_FILE=Jan-${{ inputs.channel }}_${{ inputs.new_version }}_x64-setup.exe.sig
+            package_channel="${{ inputs.channel }}"
+            if [ "$package_channel" = "nightly" ]; then
+              package_channel=galaxy
+            fi
+            FILE_NAME=Jan-${package_channel}_${{ inputs.new_version }}_x64-setup.exe
+            WIN_SIG_FILE=Jan-${package_channel}_${{ inputs.new_version }}_x64-setup.exe.sig
 
-            MSI_FILE="Jan-${{ inputs.channel }}_${{ inputs.new_version }}_x64_en-US.msi"
+            MSI_FILE="Jan-${package_channel}_${{ inputs.new_version }}_x64_en-US.msi"
             # PORTABLE_FILE_NAME="Jan-${{ inputs.channel }}_${{ inputs.new_version }}_x64-portable.exe"
           else
             FILE_NAME=Jan_${{ inputs.new_version }}_x64-setup.exe

@@ -138,6 +138,28 @@ jobs:
           AUTO_UPDATER_DISABLED: ${{ inputs.disable_updater && 'true' || 'false' }}
           TAURI_TRAY: libappindicator3
 
+      - name: Rename nightly installer filenames
+        if: inputs.channel == 'nightly'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ inputs.new_version }}"
+          bundle="src-tauri/target/release/bundle"
+          for directory in deb appimage; do
+            if [ "$directory" = "deb" ]; then
+              extension=deb
+            else
+              extension=AppImage
+            fi
+            source="$bundle/$directory/Jan-nightly_${version}_amd64.${extension}"
+            [ -f "$source" ] || { echo "::error::$source not found"; exit 1; }
+            target="${source/Jan-nightly/Jan-galaxy}"
+            mv "$source" "$target"
+            if [ -f "$source.sig" ]; then
+              mv "$source.sig" "$target.sig"
+            fi
+          done
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4.6.2
         with:

@@ -122,9 +122,18 @@ jobs:
             esac
           done
 
+      - name: Rename nightly installer filename
+        if: inputs.channel == 'nightly'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg="src-tauri/target/universal-apple-darwin/release/bundle/dmg/Jan-nightly_${{ inputs.new_version }}_universal.dmg"
+          [ -f "$dmg" ] || { echo "::error::$dmg not found"; exit 1; }
+          mv "$dmg" "${dmg/Jan-nightly/Jan-galaxy}"
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: jan-${{ inputs.channel }}-mac-universal-${{ inputs.new_version }}.dmg
+          name: ${{ inputs.channel == 'nightly' && format('jan-galaxy-mac-universal-{0}.dmg', inputs.new_version) || format('jan-{0}-mac-universal-{1}.dmg', inputs.channel, inputs.new_version) }}
           path: |
             ./src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg

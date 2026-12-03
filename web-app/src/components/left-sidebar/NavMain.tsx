@@ -76,7 +76,6 @@ const getNavMainItems = (
   onNewProject: () => void,
   onSearch: () => void,
   onNewChat: () => void,
-  onJanClaw: () => void,
   onNewCowork: () => void
 ): NavMainItem[] => [
   {
@@ -98,19 +97,6 @@ const getNavMainItems = (
     animatedIcon: BotIcon,
     onClick: onNewCowork,
     testId: 'nav-cowork',
-  },
-  {
-    title: 'common:newAgentChat',
-    animatedIcon: BotIcon,
-    onClick: onJanClaw,
-    shortcut: (
-      <KbdGroup className="ml-auto shrink-0 scale-90 gap-0">
-        <Kbd className="bg-transparent size-3">
-          <PlatformMetaKey />
-        </Kbd>
-        <Kbd className="bg-transparent size-3 uppercase">{PlatformShortcuts[ShortcutAction.NEW_AGENT_CHAT].key}</Kbd>
-      </KbdGroup>
-    ),
   },
   {
     title: 'common:projects.new',
@@ -209,10 +195,6 @@ export function NavMain({
       navigate({ to: route.home })
     },
     () => {
-      useAgentMode.getState().setAgentMode(TEMPORARY_CHAT_ID, true)
-      navigate({ to: route.home })
-    },
-    () => {
       const sessionId = useCoworkSessions
         .getState()
         .createSession({ forceNew: true })
@@ -224,7 +206,6 @@ export function NavMain({
     }
   ).filter(
     (item) =>
-      (isActivated || item.title !== 'common:newAgentChat') &&
       (isActivated || item.title !== 'common:projects.new') &&
       (isActivated || item.title !== 'common:hub') &&
       (item.title !== 'common:cowork' ||

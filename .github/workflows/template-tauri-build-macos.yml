@@ -322,12 +322,21 @@ jobs:
 
       # Publish app
 
+      - name: Rename nightly installer filename
+        if: inputs.channel == 'nightly'
+        run: |
+          cd ./src-tauri/target/universal-apple-darwin/release/bundle/dmg
+          source="Jan-nightly_${{ inputs.new_version }}_universal.dmg"
+          target="Jan-galaxy_${{ inputs.new_version }}_universal.dmg"
+          [ -f "$source" ] || { echo "::error::$source not found"; ls -la; exit 1; }
+          mv -- "$source" "$target"
+
       ## Artifacts, for dev and test
       - name: Upload Artifact
         if: inputs.public_provider != 'github'
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: jan-${{ inputs.channel }}-mac-universal-${{ inputs.new_version }}.dmg
+          name: ${{ inputs.channel == 'nightly' && format('jan-galaxy-mac-universal-{0}.dmg', inputs.new_version) || format('jan-{0}-mac-universal-{1}.dmg', inputs.channel, inputs.new_version) }}
           path: |
             ./src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
 
@@ -336,9 +345,13 @@ jobs:
         run: |
           cd ./src-tauri/target/universal-apple-darwin/release/bundle/macos
           if [ "${{ inputs.channel }}" != "stable" ]; then
-            zip -r jan-${{ inputs.channel }}-mac-universal-${{ inputs.new_version }}.zip Jan-${{ inputs.channel }}.app
-            FILE_NAME=jan-${{ inputs.channel }}-mac-universal-${{ inputs.new_version }}.zip
-            DMG_NAME=Jan-${{ inputs.channel }}_${{ inputs.new_version }}_universal.dmg
+            package_channel="${{ inputs.channel }}"
+            if [ "$package_channel" = "nightly" ]; then
+              package_channel=galaxy
+            fi
+            zip -r "jan-${package_channel}-mac-universal-${{ inputs.new_version }}.zip" "Jan-${{ inputs.channel }}.app"
+            FILE_NAME="jan-${package_channel}-mac-universal-${{ inputs.new_version }}.zip"
+            DMG_NAME="Jan-${package_channel}_${{ inputs.new_version }}_universal.dmg"
             TAR_NAME=Jan-${{ inputs.channel }}.app.tar.gz
           else
             zip -r jan-mac-universal-${{ inputs.new_version }}.zip Jan.app
@@ -365,7 +378,7 @@ jobs:
           cd ./src-tauri/target/universal-apple-darwin/release/bundle
 
           # Upload for tauri updater
-          aws s3 cp ./dmg/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_universal.dmg s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_universal.dmg
+          aws s3 cp ./dmg/${{ steps.metadata.outputs.DMG_NAME }} s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/${{ steps.metadata.outputs.DMG_NAME }}
           aws s3 cp ./macos/Jan-${{ inputs.channel }}.app.tar.gz s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/Jan-${{ inputs.channel }}_${{ inputs.new_version }}.app.tar.gz
           aws s3 cp ./macos/Jan-${{ inputs.channel }}.app.tar.gz.sig s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/Jan-${{ inputs.channel }}_${{ inputs.new_version }}.app.tar.gz.sig
         env:

@@ -79,6 +79,14 @@ it('renders one sidebar: navigation, projects and a single history, with no tab 
   expect(screen.queryByRole('link', { name: 'common:home' })).not.toBeInTheDocument()
 })
 
+it('shows New Chat and Cowork without a separate New Agent Chat entry', () => {
+  render(<LeftSidebar />)
+
+  expect(screen.getByText('common:newChat')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'common:cowork' })).toBeInTheDocument()
+  expect(screen.queryByText('common:newAgentChat')).not.toBeInTheDocument()
+})
+
 it('creates and opens a fresh Cowork session on every click', () => {
   router.navigate.mockReset()
   useCoworkSessions.setState({ sessions: [], currentId: null })
@@ -115,12 +123,11 @@ it('only shows Cowork on supported desktop builds where the feature is enabled',
   channel.cowork = true
 })
 
-it('hides project creation and agent features before activation', () => {
+it('hides project creation and Cowork before activation', () => {
   useLicenseStore.setState({ activated: false })
   render(<LeftSidebar />)
 
   expect(screen.queryByText('common:projects.new')).not.toBeInTheDocument()
-  expect(screen.queryByText('common:newAgentChat')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'common:cowork' })).not.toBeInTheDocument()
 })
 

@@ -165,6 +165,15 @@ jobs:
         run: |
           make build
 
+      - name: Rename nightly installer filename
+        if: inputs.channel == 'nightly'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="src-tauri/target/release/bundle/nsis/Jan-nightly_${{ inputs.new_version }}_x64-setup.exe"
+          [ -f "$source" ] || { echo "::error::$source not found"; exit 1; }
+          mv "$source" "${source/Jan-nightly/Jan-galaxy}"
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4.6.2
         with:

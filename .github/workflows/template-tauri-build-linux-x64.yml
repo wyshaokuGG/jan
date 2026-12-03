@@ -292,6 +292,27 @@ jobs:
           path: src-tauri/target/engine-build.log
           if-no-files-found: ignore
 
+      - name: Rename nightly installer filenames
+        if: inputs.channel == 'nightly'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ inputs.new_version }}"
+          for directory in deb appimage; do
+            if [ "$directory" = "deb" ]; then
+              extension=deb
+            else
+              extension=AppImage
+            fi
+            source="src-tauri/target/release/bundle/${directory}/Jan-nightly_${version}_amd64.${extension}"
+            target="${source/Jan-nightly/Jan-galaxy}"
+            [ -f "$source" ] || { echo "::error::$source not found"; exit 1; }
+            mv -- "$source" "$target"
+            if [ -f "$source.sig" ]; then
+              mv -- "$source.sig" "$target.sig"
+            fi
+          done
+
       ## Artifacts, for dev and test
       - name: Upload Artifact
         if: inputs.public_provider != 'github'
@@ -314,8 +335,12 @@ jobs:
           cd ./src-tauri/target/release/bundle
 
           if [ "${{ inputs.channel }}" != "stable" ]; then
-            DEB_FILE_NAME=Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.deb
-            APPIMAGE_FILE_NAME=Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.AppImage
+            package_channel="${{ inputs.channel }}"
+            if [ "$package_channel" = "nightly" ]; then
+              package_channel=galaxy
+            fi
+            DEB_FILE_NAME=Jan-${package_channel}_${{ inputs.new_version }}_amd64.deb
+            APPIMAGE_FILE_NAME=Jan-${package_channel}_${{ inputs.new_version }}_amd64.AppImage
           else
             DEB_FILE_NAME=Jan_${{ inputs.new_version }}_amd64.deb
             APPIMAGE_FILE_NAME=Jan_${{ inputs.new_version }}_amd64.AppImage
@@ -339,10 +364,10 @@ jobs:
           cd ./src-tauri/target/release/bundle
 
           # Upload for tauri updater
-          aws s3 cp ./appimage/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.AppImage s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.AppImage
-          aws s3 cp ./deb/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.deb s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.deb
-          aws s3 cp ./appimage/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.AppImage.sig s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.AppImage.sig
-          aws s3 cp ./deb/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.deb.sig s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/Jan-${{ inputs.channel }}_${{ inputs.new_version }}_amd64.deb.sig
+          aws s3 cp ./appimage/${{ steps.packageinfo.outputs.APPIMAGE_FILE_NAME }} s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/${{ steps.packageinfo.outputs.APPIMAGE_FILE_NAME }}
+          aws s3 cp ./deb/${{ steps.packageinfo.outputs.DEB_FILE_NAME }} s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/${{ steps.packageinfo.outputs.DEB_FILE_NAME }}
+          aws s3 cp ./appimage/${{ steps.packageinfo.outputs.APPIMAGE_FILE_NAME }}.sig s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/${{ steps.packageinfo.outputs.APPIMAGE_FILE_NAME }}.sig
+          aws s3 cp ./deb/${{ steps.packageinfo.outputs.DEB_FILE_NAME }}.sig s3://${{ secrets.DELTA_AWS_S3_BUCKET_NAME }}/temp-${{ inputs.channel }}/${{ steps.packageinfo.outputs.DEB_FILE_NAME }}.sig
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.DELTA_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DELTA_AWS_SECRET_ACCESS_KEY }}

@@ -569,6 +569,18 @@ jobs:
           Get-ChildItem -Path src-tauri/target/release/bundle -Recurse -Include *.exe |
             ForEach-Object { Write-Host "bundle: $($_.FullName)" }
 
+      - name: Rename nightly installer filenames
+        if: inputs.channel == 'nightly'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ inputs.new_version }}"
+          nsis="src-tauri/target/release/bundle/nsis"
+          mv "$nsis/Jan-nightly_${version}_arm64-setup.exe" "$nsis/Jan-galaxy_${version}_arm64-setup.exe"
+          if [ -f "$nsis/Jan-nightly_${version}_arm64-setup.exe.sig" ]; then
+            mv "$nsis/Jan-nightly_${version}_arm64-setup.exe.sig" "$nsis/Jan-galaxy_${version}_arm64-setup.exe.sig"
+          fi
+
       # Reconstructed rather than globbed, because latest.json needs the exact
       # name too. `arm64` is the bundler's own token for AArch64, so this is the
       # x64 template's step with that one substitution.
@@ -578,7 +590,11 @@ jobs:
         run: |
           cd ./src-tauri/target/release/bundle/nsis
           if [ "$CHANNEL" != "stable" ]; then
-            FILE_NAME="Jan-${CHANNEL}_${NEW_VERSION}_arm64-setup.exe"
+            package_channel="$CHANNEL"
+            if [ "$package_channel" = "nightly" ]; then
+              package_channel=galaxy
+            fi
+            FILE_NAME="Jan-${package_channel}_${NEW_VERSION}_arm64-setup.exe"
           else
             FILE_NAME="Jan_${NEW_VERSION}_arm64-setup.exe"
           fi
