@@ -4,13 +4,13 @@ use base64::{
 };
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
 };
 use tauri::{AppHandle, Runtime};
-use uuid::Uuid;
 
 const VERIFYING_KEY_BASE64: &str = "3DVUcEDLPDC0o7CuVPoEQErycMVpqNPkJTyj8cgrfv0=";
 const SIGNING_CONTEXT: &str = "jan-galaxy-activation-v1:";
@@ -36,18 +36,35 @@ fn license_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
         .map_err(|error| format!("Failed to resolve license storage: {error}"))
 }
 
-fn read_or_create_license(path: &Path) -> Result<LicenseFile, String> {
+fn machine_bound_device_id() -> Result<String, String> {
+    let machine_id = machine_uid::get()
+        .map_err(|error| format!("Failed to resolve machine ID for Galaxy activation: {error}"))?;
+    if machine_id.trim().is_empty() {
+        return Err("Machine ID for Galaxy activation is empty".to_string());
+    }
+
+    let mut hasher = Sha256::new();
+    hasher.update(b"jan-galaxy-device-v1:");
+    hasher.update(machine_id.as_bytes());
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn read_or_create_license(path: &Path, device_id: &str) -> Result<LicenseFile, String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|error| format!("Failed to create license storage: {error}"))?;
     }
 
     match fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes)
+        Ok(bytes) => serde_json::from_slice::<LicenseFile>(&bytes)
+            .map(|mut license| {
+                license.device_id = device_id.to_string();
+                license
+            })
             .map_err(|error| format!("License storage is invalid: {error}")),
         Err(error) if error.kind() == ErrorKind::NotFound => {
             let license = LicenseFile {
-                device_id: Uuid::new_v4().to_string(),
+                device_id: device_id.to_string(),
                 activation_code: None,
             };
             let bytes = serde_json::to_vec_pretty(&license)
@@ -66,7 +83,11 @@ fn read_or_create_license(path: &Path) -> Result<LicenseFile, String> {
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => fs::read(path)
                     .map_err(|error| format!("Failed to read device ID: {error}"))
                     .and_then(|bytes| {
-                        serde_json::from_slice(&bytes)
+                        serde_json::from_slice::<LicenseFile>(&bytes)
+                            .map(|mut license| {
+                                license.device_id = device_id.to_string();
+                                license
+                            })
                             .map_err(|error| format!("License storage is invalid: {error}"))
                     }),
                 Err(error) => Err(format!("Failed to persist device ID: {error}")),
@@ -162,7 +183,8 @@ fn status_for(license: &LicenseFile) -> Result<LicenseStatus, String> {
 
 pub fn is_activated<R: Runtime>(app: &AppHandle<R>) -> Result<bool, String> {
     let path = license_path(app)?;
-    let license = read_or_create_license(&path)?;
+    let device_id = machine_bound_device_id()?;
+    let license = read_or_create_license(&path, &device_id)?;
     Ok(status_for(&license)?.activated)
 }
 
@@ -177,7 +199,8 @@ pub fn require_activation<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> 
 #[tauri::command]
 pub fn get_license_status<R: Runtime>(app: AppHandle<R>) -> Result<LicenseStatus, String> {
     let path = license_path(&app)?;
-    let license = read_or_create_license(&path)?;
+    let device_id = machine_bound_device_id()?;
+    let license = read_or_create_license(&path, &device_id)?;
     status_for(&license)
 }
 
@@ -187,7 +210,8 @@ pub fn activate_license<R: Runtime>(
     activation_code: String,
 ) -> Result<LicenseStatus, String> {
     let path = license_path(&app)?;
-    let mut license = read_or_create_license(&path)?;
+    let device_id = machine_bound_device_id()?;
+    let mut license = read_or_create_license(&path, &device_id)?;
     verify_activation_code(&license.device_id, &activation_code)?;
     license.activation_code = Some(activation_code.trim().to_string());
     write_license(&path, &license)?;
@@ -245,41 +269,39 @@ mod tests {
     }
 
     #[test]
-    fn creates_and_reuses_a_persistent_random_device_id() {
+    fn uses_the_machine_bound_device_id_instead_of_the_stored_value() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(LICENSE_FILE);
 
-        let first = read_or_create_license(&path).unwrap();
-        let second = read_or_create_license(&path).unwrap();
+        let first = read_or_create_license(&path, "machine-device-id").unwrap();
+        let second = read_or_create_license(&path, "machine-device-id").unwrap();
 
         assert_eq!(first.device_id, second.device_id);
-        assert!(Uuid::parse_str(&first.device_id).is_ok());
+        assert_eq!(first.device_id, "machine-device-id");
         assert!(!status_for(&first).unwrap().activated);
     }
 
     #[test]
-    fn persists_an_activation_code_and_reports_invalid_codes_as_unactivated() {
+    fn copying_an_activation_and_editing_its_device_id_does_not_activate_another_machine() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(LICENSE_FILE);
-        let license = LicenseFile {
-            device_id: "license-test-device".to_string(),
-            activation_code: Some("invalid".to_string()),
-        };
-        write_license(&path, &license).unwrap();
-        let stored = read_or_create_license(&path).unwrap();
-
-        assert_eq!(stored, license);
-        assert!(!status_for(&stored).unwrap().activated);
-
-        let valid = LicenseFile {
+        let mut license = LicenseFile {
             device_id: "license-test-device".to_string(),
             activation_code: Some("GALAXY1.bGljZW5zZS10ZXN0LWRldmljZQ.hkKQYXsPudkbK54hde7ea4f81kUhajPGTCr0PdjGvQrjb-NZcNMF2FPqaBwoWNbyWIHfNT6ieDfl2dUQvUQ1BA".to_string()),
         };
-        write_license(&path, &valid).unwrap();
+        write_license(&path, &license).unwrap();
+
         assert!(
-            status_for(&read_or_create_license(&path).unwrap())
+            status_for(&read_or_create_license(&path, "license-test-device").unwrap())
                 .unwrap()
                 .activated
         );
+
+        license.device_id = "edited-device-id".to_string();
+        write_license(&path, &license).unwrap();
+        let copied = read_or_create_license(&path, "another-machine-id").unwrap();
+
+        assert_eq!(copied.device_id, "another-machine-id");
+        assert!(!status_for(&copied).unwrap().activated);
     }
 }

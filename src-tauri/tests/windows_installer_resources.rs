@@ -27,7 +27,10 @@ fn nsis_block<'a>(template: &'a str, opener: &str, end: &str) -> &'a str {
         .find(|&i| {
             let at_line_start = i == 0 || template.as_bytes()[i - 1] == b'\n';
             let after = &template[i + opener.len()..];
-            at_line_start && after.trim_start_matches([' ', '\t']).starts_with(['\r', '\n'])
+            at_line_start
+                && after
+                    .trim_start_matches([' ', '\t'])
+                    .starts_with(['\r', '\n'])
         })
         .unwrap_or_else(|| panic!("`{opener}` not found in the NSIS template"));
     let rest = &template[offset..];
@@ -71,6 +74,35 @@ fn the_previous_main_binary_name_is_read_before_the_old_uninstaller_runs() {
     assert!(
         install.contains("WriteRegStr SHCTX \"${UNINSTKEY}\" \"MainBinaryName\""),
         "`Section Install` must still record MainBinaryName for the next update"
+    );
+}
+
+#[test]
+fn the_manual_installer_keeps_the_directory_page_enabled() {
+    let template = repo_file("tauri.bundle.windows.nsis.template");
+    let on_init = nsis_block(&template, "Function .onInit", "FunctionEnd");
+
+    assert!(
+        on_init.contains("${GetOptions} $CMDLINE \"/P\" $PassiveMode"),
+        "`.onInit` must honor `/P` for passive updater installs"
+    );
+    let passive_assignment = on_init
+        .find("StrCpy $PassiveMode 1")
+        .expect("`.onInit` must enable passive mode when `/P` is supplied");
+    let passive_option = on_init
+        .find("${IfNot} ${Errors}")
+        .expect("`.onInit` must check whether `/P` was supplied");
+    let option_check_end = passive_option
+        + on_init[passive_option..]
+            .find("${EndIf}")
+            .expect("the `/P` option check must end");
+    assert!(
+        (passive_option..option_check_end).contains(&passive_assignment),
+        "passive mode must only be enabled when `/P` is supplied"
+    );
+    assert!(
+        template.contains("!insertmacro MUI_PAGE_DIRECTORY"),
+        "the installer must retain its directory selection page"
     );
 }
 
